@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>BlockLand – Decentralized Land Registry</title>
+<script src="https://cdn.jsdelivr.net/npm/web3@1.10.0/dist/web3.min.js"></script>
+<style>
+  :root {
+    --primary: #1a3a5c;
+    --accent:  #2e86de;
+    --green:   #27ae60;
+    --red:     #e74c3c;
+    --bg:      #f4f6fb;
+    --card:    #ffffff;
+    --border:  #dce3ef;
+    --text:    #1c2b3a;
+    --muted:   #6b7a8d;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', Arial, sans-serif; background: var(--bg); color: var(--text); }
+  nav {
+    background: var(--primary); color: #fff;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 2rem; height: 64px;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.18);
+  }
+  .nav-brand { display: flex; align-items: center; gap: 12px; font-size: 1.3rem; font-weight: 700; }
+  .nav-brand .icon { font-size: 1.6rem; }
+  #walletBtn {
+    background: var(--accent); border: none; color: #fff; padding: 8px 20px;
+    border-radius: 20px; cursor: pointer; font-size: 0.9rem; font-weight: 600;
+    transition: background 0.2s;
+  }
+  #walletBtn:hover { background: #1a6fc4; }
+  #walletAddress { font-size: 0.8rem; color: #aac4e8; margin-top: 2px; }
+  .hero {
+    background: linear-gradient(135deg, #1a3a5c 0%, #2e86de 100%);
+    color: #fff; text-align: center; padding: 3rem 1rem 2.5rem;
+  }
+  .hero h1 { font-size: 2.2rem; margin-bottom: 0.5rem; }
+  .hero p  { font-size: 1.05rem; opacity: 0.85; max-width: 600px; margin: 0 auto; }
+  .stats-row {
+    display: flex; justify-content: center; gap: 2rem;
+    flex-wrap: wrap; margin: -1.5rem auto 1.5rem;
+    max-width: 800px; padding: 0 1rem;
+  }
+  .stat-card {
+    background: var(--card); border-radius: 12px; padding: 1.2rem 2rem;
+    text-align: center; flex: 1; min-width: 140px;
+    box-shadow: 0 4px 18px rgba(30,58,92,0.10); border: 1px solid var(--border);
+  }
+  .stat-card .val { font-size: 2rem; font-weight: 700; color: var(--accent); }
+  .stat-card .lbl { font-size: 0.8rem; color: var(--muted); margin-top: 4px; }
+  .tabs { display: flex; justify-content: center; gap: 0.5rem; margin: 2rem 0 1rem; flex-wrap: wrap; }
+  .tab {
+    padding: 10px 22px; border-radius: 24px; cursor: pointer;
+    border: 2px solid var(--border); background: var(--card); font-weight: 600;
+    color: var(--muted); font-size: 0.92rem; transition: all 0.2s;
+  }
+  .tab.active { border-color: var(--accent); background: var(--accent); color: #fff; }
+  .tab:hover:not(.active) { border-color: var(--accent); color: var(--accent); }
+  .panel { display: none; max-width: 760px; margin: 0 auto 3rem; padding: 0 1rem; }
+  .panel.active { display: block; }
+  .card {
+    background: var(--card); border-radius: 14px; padding: 2rem;
+    box-shadow: 0 4px 18px rgba(30,58,92,0.08); border: 1px solid var(--border);
+    margin-bottom: 1.5rem;
+  }
+  .card h2 { font-size: 1.15rem; color: var(--primary); margin-bottom: 1.2rem;
+             display: flex; align-items: center; gap: 8px; }
+  .form-group { margin-bottom: 1rem; }
+  label { display: block; font-size: 0.85rem; font-weight: 600; color: var(--muted); margin-bottom: 5px; }
+  input, select, textarea {
+    width: 100%; padding: 10px 14px; border: 1.5px solid var(--border); border-radius: 8px;
+    font-size: 0.95rem; color: var(--text); background: var(--bg);
+    transition: border 0.2s; outline: none;
+  }
+  input:focus, select:focus, textarea:focus { border-color: var(--accent); background: #fff; }
+  .btn {
+    display: inline-block; padding: 11px 28px; border-radius: 8px; cursor: pointer;
+    border: none; font-weight: 700; font-size: 0.95rem; transition: all 0.2s;
+  }
+  .btn-primary { background: var(--accent); color: #fff; }
+  .btn-primary:hover { background: #1a6fc4; }
+  .btn-success { background: var(--green); color: #fff; }
+  .btn-success:hover { background: #219150; }
+  .result-box {
+    margin-top: 1rem; padding: 1rem 1.2rem; border-radius: 8px;
+    font-size: 0.9rem; line-height: 1.7; display: none; white-space: pre-wrap;
+  }
+  .result-box.success { background: #eafaf1; border: 1px solid #a9dfbf; color: #1e6b40; }
+  .result-box.error   { background: #fdedec; border: 1px solid #f1a9a0; color: #922b21; }
+  .result-box.info    { background: #eaf3fb; border: 1px solid #aacfed; color: #1a5276; }
+  .land-table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+  .land-table th { background: var(--primary); color: #fff; padding: 10px 14px; text-align: left; }
+  .land-table td { padding: 10px 14px; border-bottom: 1px solid var(--border); }
+  .land-table tr:hover td { background: #f0f6ff; }
+  .badge { display: inline-block; padding: 2px 10px; border-radius: 12px; font-size: 0.78rem; font-weight: 700; }
+  .badge-green  { background: #eafaf1; color: var(--green); }
+  .badge-orange { background: #fef9e7; color: #d68910; }
+  .history-item { display: flex; align-items: flex-start; gap: 14px; padding: 1rem 0; border-bottom: 1px solid var(--border); }
+  .history-item:last-child { border-bottom: none; }
+  .h-icon { width: 36px; height: 36px; border-radius: 50%; background: #eaf3fb; display: flex; align-items: center; justify-content: center; font-size: 1rem; flex-shrink: 0; }
+  .h-content { flex: 1; }
+  .h-content .h-title { font-weight: 700; font-size: 0.92rem; margin-bottom: 3px; }
+  .h-content .h-sub   { font-size: 0.8rem; color: var(--muted); }
+  footer { text-align: center; padding: 2rem; font-size: 0.83rem; color: var(--muted); border-top: 1px solid var(--border); }
+  @media(max-width:600px) { .hero h1 { font-size: 1.5rem; } .card { padding: 1.2rem; } }
+</style>
+</head>
+<body>
+ 
+<nav>
+  <div class="nav-brand">
+    <span class="icon">🏛️</span>
+    <span>BlockLand Registry</span>
+  </div>
+  <div style="text-align:right">
+    <button id="walletBtn" onclick="connectWallet()">Connect MetaMask</button>
+    <div id="walletAddress">Not connected</div>
+  </div>
+</nav>
+ 
+<div class="hero">
+  <h1>🔗 Decentralized Land Registry</h1>
+  <p>Secure, tamper-proof land records powered by Ethereum smart contracts. Trustless ownership, transparent history.</p>
+</div>
+ 
+<div class="stats-row">
+  <div class="stat-card"><div class="val" id="statTotal">—</div><div class="lbl">Lands Registered</div></div>
+  <div class="stat-card"><div class="val" id="statMine">—</div><div class="lbl">My Properties</div></div>
+  <div class="stat-card"><div class="val" id="statNet">—</div><div class="lbl">Network</div></div>
+</div>
+ 
+<div class="tabs">
+  <div class="tab active" onclick="showTab('register',this)">📋 Register Land</div>
+  <div class="tab" onclick="showTab('transfer',this)">🔄 Transfer Ownership</div>
+  <div class="tab" onclick="showTab('verify',this)">🔍 Verify & Search</div>
+  <div class="tab" onclick="showTab('my-lands',this)">🏠 My Properties</div>
+  <div class="tab" onclick="showTab('history',this)">📜 Transfer History</div>
+  <div class="tab" onclick="showTab('admin',this)">⚙️ Admin Panel</div>
+</div>
+ 
+<div id="panel-register" class="panel active">
+  <div class="card">
+    <h2>📋 Register New Land Parcel</h2>
+    <div class="form-group">
+      <label>Location / Survey Number</label>
+      <input id="r-location" placeholder="e.g. Survey No. 142/A, Koramangala, Bengaluru"/>
+    </div>
+    <div class="form-group">
+      <label>Area (sq. ft.)</label>
+      <input id="r-area" type="number" placeholder="e.g. 1200"/>
+    </div>
+    <div class="form-group">
+      <label>Land Type</label>
+      <select id="r-type">
+        <option>Residential</option>
+        <option>Commercial</option>
+        <option>Agricultural</option>
+        <option>Industrial</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label>Document Hash (IPFS)</label>
+      <input id="r-hash" placeholder="e.g. QmX7kBcDe... or type any text for testing"/>
+    </div>
+    <button class="btn btn-primary" onclick="registerLand()">⛓️ Register on Blockchain</button>
+    <div id="r-result" class="result-box"></div>
+  </div>
+</div>
+ 
+<div id="panel-transfer" class="panel">
+  <div class="card">
+    <h2>🔄 Transfer Land Ownership</h2>
+    <div class="form-group">
+      <label>Land ID</label>
+      <input id="t-id" type="number" placeholder="Enter Land ID e.g. 1"/>
+    </div>
+    <div class="form-group">
+      <label>New Owner Wallet Address</label>
+      <input id="t-newOwner" placeholder="0x..."/>
+    </div>
+    <div class="form-group">
+      <label>Transfer Remarks</label>
+      <textarea id="t-remarks" rows="2" placeholder="e.g. Sale Agreement dated 12/04/2026"></textarea>
+    </div>
+    <button class="btn btn-success" onclick="transferOwnership()">✅ Execute Transfer</button>
+    <div id="t-result" class="result-box"></div>
+  </div>
+</div>
+ 
+<div id="panel-verify" class="panel">
+  <div class="card">
+    <h2>🔍 Search & Verify Land Details</h2>
+    <div class="form-group">
+      <label>Land ID</label>
+      <input id="v-id" type="number" placeholder="Enter Land ID to look up e.g. 1"/>
+    </div>
+    <button class="btn btn-primary" onclick="getLandDetails()">🔎 Fetch from Blockchain</button>
+    <div id="v-result" class="result-box"></div>
+  </div>
+</div>
+ 
+<div id="panel-my-lands" class="panel">
+  <div class="card">
+    <h2>🏠 My Properties</h2>
+    <button class="btn btn-primary" onclick="loadMyLands()">🔄 Load My Lands</button>
+    <div id="ml-result" style="margin-top:1rem; overflow-x:auto;"></div>
+  </div>
+</div>
+ 
+<div id="panel-history" class="panel">
+  <div class="card">
+    <h2>📜 Transfer History</h2>
+    <div class="form-group">
+      <label>Land ID</label>
+      <input id="h-id" type="number" placeholder="Enter Land ID e.g. 1"/>
+    </div>
+    <button class="btn btn-primary" onclick="loadHistory()">📜 Load History</button>
+    <div id="h-result" style="margin-top:1rem;"></div>
+  </div>
+</div>
+ 
+<div id="panel-admin" class="panel">
+  <div class="card">
+    <h2>⚙️ Admin – Verify User</h2>
+    <div class="form-group">
+      <label>User Wallet Address</label>
+      <input id="a-user" placeholder="0x... paste wallet address to approve"/>
+    </div>
+    <button class="btn btn-primary" onclick="verifyUser()">✅ Verify User</button>
+    <div id="a-user-result" class="result-box"></div>
+  </div>
+  <div class="card">
+    <h2>⚙️ Admin – Verify Land</h2>
+    <div class="form-group">
+      <label>Land ID</label>
+      <input id="a-lid" type="number" placeholder="Land ID to approve e.g. 1"/>
+    </div>
+    <button class="btn btn-success" onclick="verifyLand()">🏛️ Approve Land</button>
+    <div id="a-land-result" class="result-box"></div>
+  </div>
+</div>
+ 
+<footer>
+  BlockLand Registry &mdash; CS62214CA Blockchain &amp; Applications | VI Sem CSE &nbsp;|&nbsp;
+  Built with Solidity + Web3.js + MetaMask + Ganache
+</footer>
+ 
+<script>
+// ─────────────────────────────────────────────────────────────
+//  STEP 1: PASTE YOUR CONTRACT ADDRESS HERE (42 characters, starts with 0x)
+//  Get it from Remix → Deployed Contracts → copy address next to LANDREGISTRY AT
+// ─────────────────────────────────────────────────────────────
+const CONTRACT_ADDRESS = "";
+ 
+const ABI = [
+  {"inputs":[],"stateMutability":"nonpayable","type":"constructor"},
+  {"inputs":[{"internalType":"string","name":"_location","type":"string"},{"internalType":"uint256","name":"_area","type":"uint256"},{"internalType":"string","name":"_landType","type":"string"},{"internalType":"string","name":"_docHash","type":"string"}],"name":"registerLand","outputs":[{"internalType":"uint256","name":"","type":"uint256"}],"stateMutability":"nonpayable","type":"function"},
+  {"inputs":[{"internalType":"uint256","name":"_landId","type":"uint256"},{"internalType":"address","name":"_newOwner","type":"address"},{"internalType":"string","name":"_remarks","type":"string"}],"name":"transferOwnership","outputs":[],"stateMutability":"nonpayable","type":"function"},
+  {"inputs":[{"internalType":"uint256","name":"_landId","type":"uint256"}],"name":"getLandDetails","outputs":[{"internalType":"uint256","name":"landId","type":"uint256"},{"internalType":"string","name":"location","type":"string"},{"internalType":"uint256","name":"area","type":"uint256"},{"internalType":"string","name":"landType","type":"string"},{"internalType":"address","name":"currentOwner","type":"address"},{"internalType":"address","name":"previousOwner","type":"address"},{"internalType":"uint256","name":"registrationDate","type":"uint256"},{"internalType":"uint256","name":"lastTransferDate","type":"uint256"},{"internalType":"bool","name":"isVerified","type":"bool"},{"internalType":"string","name":"documentHash","type":"string"}],"stateMutability":"view","type":"function"},
+  {"inputs":[{"internalType":"address","name":"_owner","type":"address"}],"name":"getLandsByOwner","outputs":[{"internalType":"uint256[]","name":"","type":"uint256[]"}],"stateMutability":"view","type":"function"},
+  {"inputs":[{"internalType":"uint256","name":"_landId","type":"uint256"}],"name":"getTransferHistory","outputs":[{"components":[{"internalType":"uint256","name":"landId","type":"uint256"},{"internalType":"address","name":"from","type":"address"},{"internalType":"address","name":"to","type":"address"},{"internalType":"uint256","name":"timestamp","type":"uint256"},{"internalType":"string","name":"remarks","type":"string"}],"internalType":"struct LandRegistry.TransferRecord[]","name":"","type":"tuple[]"}],"stateMutability":"view","type":"function"},
+  {"inputs":[],"name":"getTotalLands","outputs":[{"internalType":"uint256","name":"","type":"uint256"}],"stateMutability":"view","type":"function"},
+  {"inputs":[{"internalType":"address","name":"_user","type":"address"}],"name":"verifyUser","outputs":[],"stateMutability":"nonpayable","type":"function"},
+  {"inputs":[{"internalType":"uint256","name":"_landId","type":"uint256"}],"name":"verifyLand","outputs":[],"stateMutability":"nonpayable","type":"function"},
+  {"inputs":[{"internalType":"address","name":"_user","type":"address"}],"name":"isUserVerified","outputs":[{"internalType":"bool","name":"","type":"bool"}],"stateMutability":"view","type":"function"},
+  {"inputs":[],"name":"admin","outputs":[{"internalType":"address","name":"","type":"address"}],"stateMutability":"view","type":"function"}
+];
+ 
+let web3, contract, accounts = [];
+ 
+async function connectWallet() {
+  if (!window.ethereum) {
+    alert("MetaMask not detected. Please install MetaMask.");
+    return;
+  }
+  try {
+    accounts = await window.ethereum.request({ method: "eth_requestAccounts" });
+    web3 = new Web3(window.ethereum);
+    contract = new web3.eth.Contract(ABI, CONTRACT_ADDRESS);
+    const addr = accounts[0];
+    document.getElementById("walletBtn").textContent = "Connected ✓";
+    document.getElementById("walletAddress").textContent = addr.slice(0,6) + "..." + addr.slice(-4);
+    await refreshStats();
+  } catch(e) {
+    alert("Connection failed: " + e.message);
+  }
+}
+ 
+async function refreshStats() {
+  try {
+    const total = await contract.methods.getTotalLands().call();
+    document.getElementById("statTotal").textContent = total;
+    const mine = await contract.methods.getLandsByOwner(accounts[0]).call();
+    document.getElementById("statMine").textContent = mine.length;
+    const netId = await web3.eth.getChainId();
+    const nets = {1:"Mainnet",5:"Goerli",11155111:"Sepolia",1337:"Ganache",5777:"Ganache",31337:"Hardhat"};
+    document.getElementById("statNet").textContent = nets[netId] || "Chain " + netId;
+  } catch(e) {
+    console.log("Stats error:", e.message);
+  }
+}
+ 
+function showTab(id, el) {
+  document.querySelectorAll(".panel").forEach(p => p.classList.remove("active"));
+  document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
+  document.getElementById("panel-" + id).classList.add("active");
+  el.classList.add("active");
+}
+ 
+function showResult(elId, msg, type) {
+  const el = document.getElementById(elId);
+  el.textContent = msg;
+  el.className = "result-box " + type;
+  el.style.display = "block";
+}
+ 
+async function registerLand() {
+  if (!contract) { alert("Please connect MetaMask first."); return; }
+  const loc  = document.getElementById("r-location").value.trim();
+  const area = document.getElementById("r-area").value;
+  const type = document.getElementById("r-type").value;
+  const hash = document.getElementById("r-hash").value.trim();
+  if (!loc || !area || !hash) { showResult("r-result","Please fill all fields.","error"); return; }
+  showResult("r-result","⏳ Sending transaction to blockchain...","info");
+  try {
+    const tx = await contract.methods.registerLand(loc, area, type, hash).send({ from: accounts[0] });
+    const id = tx.events.LandRegistered ? tx.events.LandRegistered.returnValues.landId : "check Remix";
+    showResult("r-result",
+      "✅ Land registered successfully!\n" +
+      "Land ID: " + id + "\n" +
+      "Transaction Hash: " + tx.transactionHash + "\n" +
+      "Block: " + tx.blockNumber,
+      "success");
+    await refreshStats();
+  } catch(e) {
+    showResult("r-result", "❌ Error: " + e.message, "error");
+  }
+}
+ 
+async function transferOwnership() {
+  if (!contract) { alert("Connect MetaMask first."); return; }
+  const id  = document.getElementById("t-id").value;
+  const to  = document.getElementById("t-newOwner").value.trim();
+  const rem = document.getElementById("t-remarks").value.trim();
+  if (!id || !to) { showResult("t-result","Land ID and new owner address required.","error"); return; }
+  showResult("t-result","⏳ Processing ownership transfer...","info");
+  try {
+    const tx = await contract.methods.transferOwnership(id, to, rem).send({ from: accounts[0] });
+    showResult("t-result",
+      "✅ Ownership transferred successfully!\n" +
+      "Land ID: " + id + " → New Owner: " + to + "\n" +
+      "Tx: " + tx.transactionHash,
+      "success");
+    await refreshStats();
+  } catch(e) {
+    showResult("t-result", "❌ Error: " + e.message, "error");
+  }
+}
+ 
+async function getLandDetails() {
+  if (!contract) { alert("Connect MetaMask first."); return; }
+  const id = document.getElementById("v-id").value;
+  if (!id) { showResult("v-result","Please enter a Land ID.","error"); return; }
+  showResult("v-result","⏳ Querying blockchain...","info");
+  try {
+    const d = await contract.methods.getLandDetails(id).call();
+    const regDate = new Date(d.registrationDate * 1000).toLocaleString();
+    const txDate  = d.lastTransferDate > 0 ? new Date(d.lastTransferDate * 1000).toLocaleString() : "N/A";
+    showResult("v-result",
+      "🏛️ Land Details – ID #" + d.landId + "\n" +
+      "📍 Location: " + d.location + "\n" +
+      "📐 Area: " + d.area + " sq.ft.\n" +
+      "🏷️ Type: " + d.landType + "\n" +
+      "👤 Current Owner: " + d.currentOwner + "\n" +
+      "🔙 Previous Owner: " + (d.previousOwner === "0x0000000000000000000000000000000000000000" ? "None" : d.previousOwner) + "\n" +
+      "📅 Registered: " + regDate + "\n" +
+      "🔄 Last Transfer: " + txDate + "\n" +
+      "✅ Verified: " + (d.isVerified ? "Yes ✓" : "Pending") + "\n" +
+      "📄 Doc Hash: " + d.documentHash,
+      "info");
+  } catch(e) {
+    showResult("v-result", "❌ Error: " + e.message, "error");
+  }
+}
+ 
+async function loadMyLands() {
+  if (!contract) { alert("Connect MetaMask first."); return; }
+  const ids = await contract.methods.getLandsByOwner(accounts[0]).call();
+  const el = document.getElementById("ml-result");
+  if (ids.length === 0) {
+    el.innerHTML = "<p style='color:var(--muted);padding:1rem'>No lands registered under your address.</p>";
+    return;
+  }
+  let rows = ids.map(id => `<tr><td>#${id}</td><td colspan="4" style="color:var(--accent)">Loading...</td></tr>`).join("");
+  el.innerHTML = `<table class="land-table"><thead><tr><th>ID</th><th>Location</th><th>Area</th><th>Type</th><th>Status</th></tr></thead><tbody id="land-tbody">${rows}</tbody></table>`;
+  for (let i = 0; i < ids.length; i++) {
+    try {
+      const d = await contract.methods.getLandDetails(ids[i]).call();
+      document.querySelector("#land-tbody tr:nth-child(" + (i+1) + ")").innerHTML =
+        `<td>#${d.landId}</td><td>${d.location}</td><td>${d.area} sqft</td><td>${d.landType}</td>
+         <td><span class="badge ${d.isVerified ? 'badge-green' : 'badge-orange'}">${d.isVerified ? 'Verified' : 'Pending'}</span></td>`;
+    } catch(_) {}
+  }
+}
+ 
+async function loadHistory() {
+  if (!contract) { alert("Connect MetaMask first."); return; }
+  const id = document.getElementById("h-id").value;
+  if (!id) return;
+  const el = document.getElementById("h-result");
+  try {
+    const records = await contract.methods.getTransferHistory(id).call();
+    if (records.length === 0) {
+      el.innerHTML = "<p style='color:var(--muted);padding:1rem'>No transfers recorded yet.</p>";
+      return;
+    }
+    el.innerHTML = records.map(r => `
+      <div class="history-item">
+        <div class="h-icon">🔄</div>
+        <div class="h-content">
+          <div class="h-title">${r.from.slice(0,6)}...${r.from.slice(-4)} → ${r.to.slice(0,6)}...${r.to.slice(-4)}</div>
+          <div class="h-sub">${new Date(r.timestamp * 1000).toLocaleString()} — ${r.remarks || 'No remarks'}</div>
+        </div>
+      </div>`).join("");
+  } catch(e) {
+    el.innerHTML = "<p style='color:var(--red)'>Error: " + e.message + "</p>";
+  }
+}
+ 
+async function verifyUser() {
+  if (!contract) { alert("Connect MetaMask first."); return; }
+  const addr = document.getElementById("a-user").value.trim();
+  if (!addr) { showResult("a-user-result","Please enter a wallet address.","error"); return; }
+  showResult("a-user-result","⏳ Processing...","info");
+  try {
+    const tx = await contract.methods.verifyUser(addr).send({ from: accounts[0] });
+    showResult("a-user-result", "✅ User verified!\nAddress: " + addr + "\nTx: " + tx.transactionHash, "success");
+  } catch(e) {
+    showResult("a-user-result", "❌ " + e.message, "error");
+  }
+}
+ 
+async function verifyLand() {
+  if (!contract) { alert("Connect MetaMask first."); return; }
+  const id = document.getElementById("a-lid").value;
+  if (!id) { showResult("a-land-result","Please enter a Land ID.","error"); return; }
+  showResult("a-land-result","⏳ Processing...","info");
+  try {
+    const tx = await contract.methods.verifyLand(id).send({ from: accounts[0] });
+    showResult("a-land-result", "✅ Land #" + id + " verified!\nTx: " + tx.transactionHash, "success");
+  } catch(e) {
+    showResult("a-land-result", "❌ " + e.message, "error");
+  }
+}
+ 
+window.addEventListener("load", async () => {
+  if (window.ethereum && window.ethereum.selectedAddress) connectWallet();
+});
+window.ethereum?.on("accountsChanged", accs => { accounts = accs; refreshStats(); });
+</script>
+</body>
+</html>
+ 
